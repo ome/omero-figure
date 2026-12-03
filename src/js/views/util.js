@@ -20,6 +20,7 @@
 import $ from "jquery";
 import * as bootstrap from 'bootstrap'
 import _ from 'underscore';
+import Backbone from 'backbone';
 
 // http://www.sitepoint.com/javascript-json-serialization/
 JSON.stringify = JSON.stringify || function (obj) {
@@ -132,7 +133,17 @@ if (window.OME === undefined) {
     window.OME = {};
 }
 
-export let OPEN_WITH = [];
+let OPEN_WITH = [];
+const loadedOpenWithScripts = new Set();
+export const OPEN_WITH_EVENTS = _.extend({}, Backbone.Events);
+
+function isOpenWithReady(option) {
+    return !option.script_url || loadedOpenWithScripts.has(option);
+}
+
+export function getOpenWithOptions() {
+    return OPEN_WITH.filter(isOpenWithReady);
+}
 
 OME.setOpenWithEnabledHandler = function(id, fn) {
     // look for id in OPEN_WITH
@@ -161,6 +172,9 @@ OME.setOpenWithUrlProvider = function(id, fn) {
     OPEN_WITH.forEach(function(ow){
         if (ow.id === id) {
             ow.getUrl = fn;
+            if (isOpenWithReady(ow)) {
+                OPEN_WITH_EVENTS.trigger('change');
+            }
         }
     });
 };
@@ -219,12 +233,16 @@ $(function(){
     $.getJSON(WEBGATEWAYINDEX + "open_with/", function(data){
         if (data && data.open_with_options) {
             OPEN_WITH = data.open_with_options;
-            // Try to load scripts if specified:
+            OPEN_WITH_EVENTS.trigger('change');
+            // Publish script-backed entries only after their handlers can register.
             OPEN_WITH.forEach(function(ow){
                 if (ow.script_url) {
-                    $.getScript(ow.script_url);
+                    $.getScript(ow.script_url).done(function() {
+                        loadedOpenWithScripts.add(ow);
+                        OPEN_WITH_EVENTS.trigger('change');
+                    });
                 }
-            })
+            });
         }
     });
 

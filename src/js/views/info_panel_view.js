@@ -6,7 +6,7 @@ import $ from "jquery";
 import info_panel_template from '../../templates/info_panel.template.html?raw';
 import xywh_panel_template from '../../templates/xywh_panel.template.html?raw';
 
-import { OPEN_WITH, showModal } from "./util";
+import { OPEN_WITH_EVENTS, getOpenWithOptions, showModal } from "./util";
 
 
 var InfoPanelView = Backbone.View.extend({
@@ -16,6 +16,7 @@ var InfoPanelView = Backbone.View.extend({
 
     initialize: function(opts) {
         this.render = _.debounce(this.render);
+        this.listenTo(OPEN_WITH_EVENTS, 'change', this.render);
         this.figureModel = opts.figureModel;
         this.models = opts.models;
         if (opts.models.length > 1) {
@@ -181,7 +182,7 @@ var InfoPanelView = Backbone.View.extend({
             imageLinks.push({'text': 'Webclient', 'url': WEBINDEX_URL + "?show=image-" + numberIds.join('|image-')});
 
             // Handle other 'Open With' options
-            OPEN_WITH.forEach(function(v){
+            getOpenWithOptions().forEach(function(v){
                 var enabled = false;
                 if (typeof v.isEnabled === "function") {
                     enabled = v.isEnabled(selectedObjs);
