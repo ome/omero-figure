@@ -26,6 +26,7 @@ from datetime import datetime
 import os
 import traceback
 import json
+import math
 import time
 
 from omeroweb.webclient.show import paths_to_object
@@ -316,7 +317,12 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
     region = request.GET.get('region')
     logger.debug("Rendering region: %s, Image: %s" % (region, iid))
 
-    x, y, width, height = [float(r) for r in region.split(',')]
+    try:
+        x, y, width, height = [float(r) for r in (region or '').split(',')]
+    except ValueError as exc:
+        raise Http404("Invalid region") from exc
+    if not all(math.isfinite(v) for v in (x, y, width, height)) or width <= 0 or height <= 0:
+        raise Http404("Invalid region")
     max_size = request.GET.get('max_size', 2000)
     max_size = int(max_size)
 
@@ -332,6 +338,7 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
     if scale_levels is None:
         # Not a big image - can load at full size
         level = None
+        scale = 1
     else:
         # fix to force correct rendering for vsi files
         if image._obj.getFormat().getId().getValue() == 78:
@@ -369,12 +376,12 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
         # We need to use final rendered jpeg coordinates
         # Convert from original image coordinates by scaling
         scale = scale_levels[zm]
-        x = int(x * scale)
-        y = int(y * scale)
-        width = int(width * scale)
-        height = int(height * scale)
-        size_x = int(size_x * scale)
-        size_y = int(size_y * scale)
+    x = int(x * scale)
+    y = int(y * scale)
+    width = max(1, int(width * scale))
+    height = max(1, int(height * scale))
+    size_x = int(size_x * scale)
+    size_y = int(size_y * scale)
 
     canvas = None
     # Coordinates below are all final jpeg coordinates & sizes
