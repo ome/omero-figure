@@ -323,8 +323,12 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
         raise Http404("Invalid region") from exc
     if not all(math.isfinite(v) for v in (x, y, width, height)) or width <= 0 or height <= 0:
         raise Http404("Invalid region")
-    max_size = request.GET.get('max_size', 2000)
-    max_size = int(max_size)
+    try:
+        max_size = int(request.GET.get('max_size', 2000))
+    except ValueError as exc:
+        raise Http404("Invalid max_size") from exc
+    if max_size <= 0:
+        raise Http404("Invalid max_size")
 
     pi = _get_prepared_image(request, iid, conn=conn)
     if pi is None:
@@ -383,32 +387,22 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
     size_x = int(size_x * scale)
     size_y = int(size_y * scale)
 
-    canvas = None
-    # Coordinates below are all final jpeg coordinates & sizes
-    if x < 0 or y < 0 or (x + width) > size_x or (y + height) > size_y:
-        # If we're outside the bounds of the image...
-        # Need to render reduced region and paste on to full size image
+    # Only ask the renderer for pixels that overlap the image.
+    render_x = max(0, x)
+    render_y = max(0, y)
+    render_width = min(x + width, size_x) - render_x
+    render_height = min(y + height, size_y) - render_y
+    jpeg_data = None
+    if render_width > 0 and render_height > 0:
+        jpeg_data = image.renderJpegRegion(
+            z, t, render_x, render_y, render_width, render_height,
+            level=level, compression=compress_quality)
+
+    if (render_x, render_y, render_width, render_height) != (x, y, width, height):
         canvas = Image.new("RGB", (width, height), (221, 221, 221))
-        paste_x = 0
-        paste_y = 0
-        if x < 0:
-            paste_x = -x
-            width = width + x
-            x = 0
-        if y < 0:
-            paste_y = -y
-            height = height + y
-            y = 0
-
-    # Render the region...
-    jpeg_data = image.renderJpegRegion(z, t, x, y, width, height, level=level,
-                                       compression=compress_quality)
-
-    # paste to canvas if needed
-    if canvas is not None:
-        i = BytesIO(jpeg_data)
-        to_paste = Image.open(i)
-        canvas.paste(to_paste, (paste_x, paste_y))
+        if jpeg_data is not None:
+            to_paste = Image.open(BytesIO(jpeg_data))
+            canvas.paste(to_paste, (render_x - x, render_y - y))
         rv = BytesIO()
         canvas.save(rv, 'jpeg', quality=90)
         jpeg_data = rv.getvalue()
