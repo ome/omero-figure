@@ -358,6 +358,10 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
         # Pick zoom such that returned image is below MAX size
         max_level = len(scale_levels.keys()) - 1
         longest_side = max(width, height)
+        if scale_levels[max_level] * longest_side > max_size:
+            return HttpResponse(
+                "The image pyramid has no resolution small enough to render this region.",
+                status=422, content_type="text/plain")
 
         # start small, and go until we reach target size
         zm = max_level
