@@ -161,6 +161,9 @@ OME.setOpenWithEnabledHandler = function(id, fn) {
                 }
                 return enabled;
             }
+            if (isOpenWithReady(ow)) {
+                OPEN_WITH_EVENTS.trigger('change');
+            }
         }
     });
 };
@@ -233,13 +236,16 @@ $(function(){
     $.getJSON(WEBGATEWAYINDEX + "open_with/", function(data){
         if (data && data.open_with_options) {
             OPEN_WITH = data.open_with_options;
+            loadedOpenWithScripts.clear();
             OPEN_WITH_EVENTS.trigger('change');
             // Publish script-backed entries only after their handlers can register.
             OPEN_WITH.forEach(function(ow){
                 if (ow.script_url) {
                     $.getScript(ow.script_url).done(function() {
-                        loadedOpenWithScripts.add(ow);
-                        OPEN_WITH_EVENTS.trigger('change');
+                        if (OPEN_WITH.includes(ow)) {
+                            loadedOpenWithScripts.add(ow);
+                            OPEN_WITH_EVENTS.trigger('change');
+                        }
                     });
                 }
             });

@@ -31,6 +31,11 @@ var InfoPanelView = Backbone.View.extend({
         }
     },
 
+    remove: function() {
+        this.render.cancel();
+        return Backbone.View.prototype.remove.call(this);
+    },
+
     events: {
         "click .setId": "setImageId",
         "click .set_dpi": "set_dpi",
