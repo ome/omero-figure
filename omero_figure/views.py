@@ -358,11 +358,6 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
         # Pick zoom such that returned image is below MAX size
         max_level = len(scale_levels.keys()) - 1
         longest_side = max(width, height)
-        if scale_levels[max_level] * longest_side > max_size:
-            return HttpResponse(
-                "The image pyramid has no resolution small enough to render this region.",
-                status=422, content_type="text/plain")
-
         # start small, and go until we reach target size
         zm = max_level
         while zm > 0 and scale_levels[zm - 1] * longest_side < max_size:
@@ -380,34 +375,46 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
         size_x = int(size_x * scale)
         size_y = int(size_y * scale)
 
-    canvas = None
     # Coordinates below are all final jpeg coordinates & sizes
-    if x < 0 or y < 0 or (x + width) > size_x or (y + height) > size_y:
-        # If we're outside the bounds of the image...
-        # Need to render reduced region and paste on to full size image
-        canvas = Image.new("RGB", (width, height), (221, 221, 221))
-        paste_x = 0
-        paste_y = 0
-        if x < 0:
-            paste_x = -x
-            width = width + x
-            x = 0
-        if y < 0:
-            paste_y = -y
-            height = height + y
-            y = 0
+    render_x = max(0, x)
+    render_y = max(0, y)
+    render_width = max(0, min(size_x, x + width) - render_x)
+    render_height = max(0, min(size_y, y + height) - render_y)
 
-    # Render the region...
-    jpeg_data = image.renderJpegRegion(z, t, x, y, width, height, level=level,
-                                       compression=compress_quality)
+    if scale_levels is not None and max(render_width, render_height) > max_size:
+        # The region URL is consumed as an img source by the figure client.
+        from PIL import ImageDraw
 
-    # paste to canvas if needed
-    if canvas is not None:
-        i = BytesIO(jpeg_data)
-        to_paste = Image.open(i)
-        canvas.paste(to_paste, (paste_x, paste_y))
+        placeholder = Image.new("RGB", (280, 120), (32, 32, 32))
+        ImageDraw.Draw(placeholder).text(
+            (15, 50), "Image pyramid cannot render this region.",
+            fill=(255, 255, 255))
         rv = BytesIO()
-        canvas.save(rv, 'jpeg', quality=90)
+        placeholder.save(rv, "jpeg")
+        return HttpResponse(rv.getvalue(), content_type="image/jpeg")
+
+    jpeg_data = None
+    if render_width and render_height:
+        jpeg_data = image.renderJpegRegion(
+            z, t, render_x, render_y, render_width, render_height, level=level,
+            compression=compress_quality)
+
+    if jpeg_data is None or render_width != width or render_height != height:
+        # Keep the viewport geometry when it extends beyond the image edges.
+        padding_scale = min(1, max(1, max_size) / max(1, width, height))
+        canvas = Image.new("RGB", (max(1, int(width * padding_scale)),
+                                   max(1, int(height * padding_scale))),
+                           (221, 221, 221))
+        if jpeg_data is not None:
+            with Image.open(BytesIO(jpeg_data)) as to_paste:
+                if padding_scale < 1:
+                    size = (max(1, int(render_width * padding_scale)),
+                            max(1, int(render_height * padding_scale)))
+                    to_paste = to_paste.resize(size)
+                canvas.paste(to_paste, (int((render_x - x) * padding_scale),
+                                        int((render_y - y) * padding_scale)))
+        rv = BytesIO()
+        canvas.save(rv, "jpeg", quality=90)
         jpeg_data = rv.getvalue()
 
     return HttpResponse(jpeg_data, content_type='image/jpeg')
