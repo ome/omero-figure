@@ -399,22 +399,16 @@ var ChannelSliderView = Backbone.View.extend({
                 var label = labels.reduce(allEqualFn, labels[0]) ? labels[0] : ' ';
                 var reverse = reverses.reduce(allEqualFn, reverses[0]) ? true : false;
                 var active = actives.reduce(allEqualFn, actives[0]);
-                var style = {'background-position': '0 0'}
+                var isLut = color.endsWith('.lut');
                 var lutBgPos = FigureLutPicker.getLutBackgroundPosition(color);
                 var lutPng = FigureLutPicker.getLutPng(color);
-                console.log("lutPng", lutPng);
-                var lutBgCss = '--bgPos: 0 0;';
-                if (color.endsWith('.lut') && lutPng) {
+                var lutBgCss = `--bgPos: ${lutBgPos};`;
+                if (isLut && lutPng) {
                     // lutPng means we have LUT from ome-zarr.js. Apply without offset
                     lutBgCss = `--bgPos: 0 0; --lutPng: url('${lutPng}'); --pngHeight: 100%;`;
-                    color = "ccc";
-                } else {
-                    lutBgCss = `--bgPos: ${lutBgPos};`
                 }
-                if (color.toUpperCase() === "FFFFFF") {
-                    color = "ccc";  // white slider would be invisible
-                }
-                if (color == "FFFFFF") color = "ccc";  // white slider would be invisible
+                // Use a visible solid background even when a LUT preview is unavailable.
+                var sliderColor = isLut || color.toUpperCase() === "FFFFFF" ? "ccc" : color;
 
                 // Make sure slider range is increased if needed to include current values
                 min = Math.min(min, startAvg);
@@ -432,7 +426,7 @@ var ChannelSliderView = Backbone.View.extend({
                                                 'active': active,
                                                 'lutBgCss': lutBgCss,
                                                 'reverse': reverse,
-                                                'color': color,
+                                                'color': sliderColor,
                                                 'isDark': this.isDark(color)
                                             });
                 $(sliderHtml).appendTo(this.$el);
