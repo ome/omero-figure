@@ -14,6 +14,7 @@ const ZtSlidersView = Backbone.View.extend({
 
         this.models.forEach(m => {
             this.listenTo(m, 'change:z_projection change:theT change:theZ change:z_start', this.render);
+            this.listenTo(m, 'change:deltaT', this.render_z_t_labels);
         });
 
         this.render();

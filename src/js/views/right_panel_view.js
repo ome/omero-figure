@@ -488,7 +488,8 @@
         el: $("#labelsTab"),
 
         initialize: function(opts) {
-            this.listenTo(this.model, 'change:selection', this.render);
+            this.render = _.debounce(this.render);
+            this.listenTo(this.model, 'change:selection', this.render_selection);
             this.listenTo(this.model.panels, 'change:deltaT', this.render);
 
             // one-off build 'New Label' form, with same template as used for 'Edit Label' forms
@@ -531,6 +532,13 @@
             event.target.setCustomValidity('');
         },
 
+        render_selection: function() {
+            const form = this.$('.time-increment-form')[0];
+            form.reset();
+            form.elements.timeIncrement.setCustomValidity('');
+            this.render();
+        },
+
         set_time_increment: function(event) {
             event.preventDefault();
             const input = event.currentTarget.elements.timeIncrement;
@@ -546,7 +554,6 @@
                 p.save('deltaT', Array.from({length: p.get('sizeT')}, (_, t) => t * increment));
             });
             event.currentTarget.reset();
-            this.render();
         },
 
         handle_label_input: function(event) {
