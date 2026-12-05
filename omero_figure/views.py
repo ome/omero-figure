@@ -298,16 +298,17 @@ def pixels_type(request, conn=None, **kwargs):
 
 @login_required()
 def z_scale(request, conn=None, **kwargs):
-    iids = request.GET.getlist('image')
+    iids = list(dict.fromkeys(int(iid) for iid in request.GET.getlist('image')))
     data = {}
-    for iid in iids:
-        image = conn.getObject('Image', iid)
-        if image is not None:
-            pz = image.getPrimaryPixels().getPhysicalSizeZ()
-            if pz is not None:
-                data[image.id] = {'valueZ': pz.getValue(),
-                                  'symbolZ': pz.getSymbol(),
-                                  'unitZ': str(pz.getUnit())}
+    if not iids:
+        return JsonResponse(data)
+
+    for image in conn.getObjects('Image', iids):
+        pz = image.getPrimaryPixels().getPhysicalSizeZ()
+        if pz is not None:
+            data[image.id] = {'valueZ': pz.getValue(),
+                              'symbolZ': pz.getSymbol(),
+                              'unitZ': str(pz.getUnit())}
     return JsonResponse(data)
 
 
