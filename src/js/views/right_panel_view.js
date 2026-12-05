@@ -1420,6 +1420,7 @@
             "input .rotation-slider": "rotation_input",
             "change .rotation-slider": "rotation_change",
             "change .rotation-number": "rotation_change",
+            "keydown .rotation-number": "rotation_keydown",
             "click .panel-rotation": "rotate_panel_90",
         },
 
@@ -1448,6 +1449,13 @@
                 m.save({'rotation': val});
             });
             this.update_rotation_controls();
+        },
+
+        rotation_keydown: function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                this.rotation_change(event);
+            }
         },
 
         update_rotation_controls: function() {
@@ -1532,19 +1540,13 @@
 
         render: function() {
             var html,
-                max_rotation = 0,
-                sum_rotation = 0,
                 sum_sizeZ = 0,
-                rotation,
                 z_projection,
                 projection_bytes_exceeded = [],
                 zp;
             if (this.models) {
                 this.models.forEach(function(m, i){
                     projection_bytes_exceeded.push(m.isMaxProjectionBytesExceeded())
-                    rotation = m.get('rotation');
-                    max_rotation = Math.max(max_rotation, rotation);
-                    sum_rotation += rotation;
                     sum_sizeZ += m.get('sizeZ');
                     // start with a copy of the first image channels
                     if (i === 0) {
@@ -1557,12 +1559,9 @@
                     }
                 });
                 let proj_bytes_exceeded = projection_bytes_exceeded.some(b => b);
-                var avg_rotation = sum_rotation / this.models.length;
-                if (avg_rotation === max_rotation) {
-                    rotation = avg_rotation;
-                } else {
-                    rotation = "-";
-                }
+                const firstRotation = this.models.head().get('rotation');
+                const rotation = this.models.every(m => m.get('rotation') === firstRotation)
+                    ? firstRotation : "-";
                 var anyBig = this.models.any(function(m){return m.is_big_image()});
                 // if all panels have sizeZ == 1, don't allow z_projection
                 // Don't currently support Z_projection on Big images.
