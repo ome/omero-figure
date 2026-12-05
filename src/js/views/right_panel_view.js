@@ -1408,6 +1408,7 @@
             this.models.forEach(function(m){
                 self.listenTo(m, 'change:channels change:z_projection', self.render);
                 self.listenTo(m, 'change:vertical_flip change:horizontal_flip', self.loadButtonState);
+                self.listenTo(m, 'change:rotation', self.update_rotation_controls);
             });
         },
 
@@ -1418,6 +1419,7 @@
             "click .flipping_horizontal": "flipping_horizontal",
             "input .rotation-slider": "rotation_input",
             "change .rotation-slider": "rotation_change",
+            "change .rotation-number": "rotation_change",
             "click .panel-rotation": "rotate_panel_90",
         },
 
@@ -1431,15 +1433,30 @@
                     'transform': 'scaleX(' + horizontalFlip + ') scaleY(' + verticalFlip + ') rotate(' + val + 'deg)'
                 });
             });
-            $(".rotation_value").text(val);
+            this.$(".rotation_value").text(val);
+            this.$(".rotation-number").val(val);
         },
 
         rotation_change: function(event) {
-            let val = parseInt(event.target.value);
-            this.rotation = val;
+            const input = event.target;
+            const val = input.valueAsNumber;
+            if (!input.validity.valid || !Number.isInteger(val)) {
+                this.update_rotation_controls();
+                return;
+            }
             this.models.forEach(function(m){
                 m.save({'rotation': val});
             });
+            this.update_rotation_controls();
+        },
+
+        update_rotation_controls: function() {
+            const rotations = this.models.map(m => m.get('rotation'));
+            const first = rotations[0];
+            const same = rotations.every(rotation => rotation === first);
+            this.$(".rotation_value").text(same ? first : "-");
+            this.$(".rotation-slider").val(same ? first : "");
+            this.$(".rotation-number").val(same ? first : "");
         },
 
         flipping_vertical: function(event) {
@@ -1491,9 +1508,8 @@
             this.models.forEach(function(m){
                 var rotation = m.rotatePanel90()
                 $(".vp_img").css({'transform':'rotate(' + rotation + 'deg)'});
-                $(".rotation_value").text(rotation);
-                $(".rotation-slider").val(rotation);
             });
+            this.update_rotation_controls();
         },
 
         z_projection:function(e) {
@@ -1547,9 +1563,6 @@
                 } else {
                     rotation = "-";
                 }
-                // save this value to init rotation slider etc
-                this.rotation = avg_rotation;
-
                 var anyBig = this.models.any(function(m){return m.is_big_image()});
                 // if all panels have sizeZ == 1, don't allow z_projection
                 // Don't currently support Z_projection on Big images.
