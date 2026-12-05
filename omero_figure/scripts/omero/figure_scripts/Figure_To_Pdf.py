@@ -127,8 +127,8 @@ if omero_installed:
 
 def scale_to_export_dpi(pixels):
     """
-    Original figure coordinates assume 72 dpi figure, but we want to
-    export at 300 dpi, so everything needs scaling accordingly
+    Convert a coordinate or length from 72 dpi to the nearest whole
+    pixel at 300 dpi.
     """
     return int(round(pixels * 300 / 72))
 
@@ -853,7 +853,7 @@ class ShapeToPilExport(ShapeExport):
 
         # Draw Line of arrow - to midpoint of head at full stroke width
         self.draw.line([(x1, y1), (arrow_point_mid_x, arrow_point_mid_y)],
-                       fill=rgb, width=int(stroke_width))
+                       fill=rgb, width=stroke_width)
         # Draw Arrow head, up to tip at x2, y2
         self.draw.polygon(points, fill=rgb, outline=rgb)
         self.draw_shape_label(shape, Bounds((x1, y1), (x2, y2)))
@@ -886,7 +886,7 @@ class ShapeToPilExport(ShapeExport):
         points = p
 
         stroke_width = scale_to_export_dpi(float(shape.get('strokeWidth', 2)))
-        buffer = int(ceil(stroke_width) * 1.5)
+        buffer = int(stroke_width * 1.5)
 
         # if fill, draw filled polygon without outline, then add line later
         # with correct stroke width
@@ -921,11 +921,10 @@ class ShapeToPilExport(ShapeExport):
 
         # Draw all the lines (NB: polygon doesn't handle line width)
         rgba = self.get_rgba_int(shape['strokeColor'])
-        width = int(round(stroke_width))
         for i in range(4):
             # extend each line a little bit to fill in the corners
-            line = extend_line(points[i], points[i + 1], width / 2)
-            temp_draw.line(line, fill=rgba, width=width)
+            line = extend_line(points[i], points[i + 1], stroke_width / 2)
+            temp_draw.line(line, fill=rgba, width=stroke_width)
 
         self.pil_img.paste(
             temp_image, (bounds.minx, bounds.miny), mask=temp_image)
@@ -945,7 +944,7 @@ class ShapeToPilExport(ShapeExport):
             points.append(points[0])
 
         stroke_width = scale_to_export_dpi(float(shape.get('strokeWidth', 2)))
-        buffer = int(ceil(stroke_width))
+        buffer = stroke_width
 
         # if fill, draw filled polygon without outline, then add line later
         # with correct stroke width
@@ -971,7 +970,7 @@ class ShapeToPilExport(ShapeExport):
 
         # Draw all the lines (NB: polygon doesn't handle line width)
         rgba = self.get_rgba_int(shape['strokeColor'])
-        temp_draw.line(points, fill=rgba, width=int(round(stroke_width)))
+        temp_draw.line(points, fill=rgba, width=stroke_width)
         # Draw ellipse at each corner
         # see https://stackoverflow.com/questions/33187698/
         r = (stroke_width / 2) * 0.9  # seems to look OK with this size
@@ -1000,12 +999,12 @@ class ShapeToPilExport(ShapeExport):
         stroke_width = scale_to_export_dpi(float(shape.get('strokeWidth', 2)))
         rgba = ShapeToPdfExport.get_rgba_int(shape['strokeColor'])
         self.draw.line(
-            [(x1, y1), (x2, y2)], fill=rgba, width=int(stroke_width))
+            [(x1, y1), (x2, y2)], fill=rgba, width=stroke_width)
         self.draw_shape_label(shape, Bounds((x1, y1), (x2, y2)))
 
     def draw_ellipse(self, shape):
 
-        w = int(scale_to_export_dpi(float(shape.get('strokeWidth', 2))))
+        w = scale_to_export_dpi(float(shape.get('strokeWidth', 2)))
         ctr = self.get_panel_coords(shape['x'], shape['y'])
         cx = ctr['x']
         cy = ctr['y']
@@ -3028,8 +3027,8 @@ class TiffExport(FigureExport):
         Creates a new PIL image ready to receive panels, labels etc.
         This is created for each page in the figure.
         """
-        tiff_width = int(scale_to_export_dpi(self.page_width))
-        tiff_height = int(scale_to_export_dpi(self.page_height))
+        tiff_width = scale_to_export_dpi(self.page_width)
+        tiff_height = scale_to_export_dpi(self.page_height)
         rgb = (255, 255, 255)
         page_color = self.figure_json.get('page_color')
         if page_color is not None:
@@ -3092,7 +3091,7 @@ class TiffExport(FigureExport):
         # Add border if needed - Rectangle around the whole panel
         if 'border' in panel and panel['border'].get('showBorder'):
             sw = panel['border'].get('strokeWidth')
-            border_width = int(round(scale_to_export_dpi(sw)))
+            border_width = scale_to_export_dpi(sw)
             border_color = panel['border'].get('color')
             padding = border_width * 2
 
