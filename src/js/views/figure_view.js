@@ -127,9 +127,8 @@
             this.listenTo(this.model, 'change:unsaved', this.renderSaveBtn);
             this.listenTo(this.model, 'change:figureName', this.renderFigureName);
 
-            // Full render if page_color changes (might need to update labels etc)
+            // Update the paper background when the page color changes.
             this.listenTo(this.model, 'change:page_color', this.render);
-            this.listenTo(this.model, 'change:page_color', this.renderPanels);
 
             this.listenTo(this.model, 'change:loading_count', this.renderLoadingSpinner);
 
@@ -903,8 +902,7 @@
 
         // Add a panel to the view
         addOne: function(panel) {
-            var page_color = this.model.get('page_color');
-            var view = new PanelView({model:panel, page_color:page_color});
+            var view = new PanelView({model:panel, figureModel:this.model});
             this.$figure.append(view.el);
             // render works better AFTER attaching element to the DOM
             view.render();
@@ -960,15 +958,6 @@
                 $delete_panel.attr("disabled", "disabled");
                 this.$copyBtn.addClass("disabled");
             }
-        },
-
-        renderPanels: function() {
-            // Re-render all the panels...
-            // Remove and re-add
-            $('.imagePanel', this.$figure).remove();
-            this.model.panels.forEach(function(panel){
-                this.addOne(panel);
-            }.bind(this));
         },
 
         // Render is called on init()

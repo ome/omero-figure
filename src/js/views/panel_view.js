@@ -47,10 +47,8 @@
             // During drag or resize, model isn't updated, but we trigger 'drag'
             this.model.on('drag_resize', this.drag_resize, this);
 
-            // Used for rendering labels against page_color background
-            if (opts.page_color) {
-                this.page_color = opts.page_color;
-            }
+            this.figureModel = opts.figureModel;
+            this.listenTo(this.figureModel, 'change:page_color', this.render_labels);
         },
 
         events: {
@@ -220,6 +218,7 @@
             $('.label_layout', this.$el).remove();  // clear existing labels
 
             var labels = this.model.get('labels'),
+                page_color = this.figureModel.get('page_color'),
                 self = this,
                 positions = {
                     'top':[], 'bottom':[], 'left':[], 'right':[],
@@ -233,7 +232,7 @@
                 // check if label is dynamic delta-T
                 var ljson = $.extend(true, {}, l);
                 // If label is same color as page (and is outside of panel)
-                if (ljson.color.toLowerCase() == self.page_color.toLowerCase() &&
+                if (ljson.color.toLowerCase() == page_color.toLowerCase() &&
                         ["top", "bottom", "left", "right", "leftvert", "rightvert"].indexOf(l.position) > -1 ) {
                     // If black -> white, otherwise -> black
                     if (ljson.color === '000000') {
