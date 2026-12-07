@@ -488,7 +488,9 @@
         el: $("#labelsTab"),
 
         initialize: function(opts) {
-            this.listenTo(this.model, 'change:selection', this.render);
+            this.render = _.debounce(this.render);
+            this.listenTo(this.model, 'change:selection', this.render_selection);
+            this.listenTo(this.model.panels, 'change:deltaT', this.render);
 
             // one-off build 'New Label' form, with same template as used for 'Edit Label' forms
             var json = {'l': {'text':'', 'size':12, 'color':'000000'}, 'position':'top',
@@ -504,6 +506,8 @@
 
         events: {
             "submit .new-label-form": "handle_new_label",
+            "submit .time-increment-form": "set_time_increment",
+            "input .time-increment-form input": "clear_time_increment_error",
             "click .dropdown-menu a": "select_dropdown_option",
             "input .new-label-form .label-text": "handle_label_input",
             "focus .new-label-form .label-text": "handle_label_input",
@@ -517,6 +521,39 @@
         markdownInfo: function(event) {
             event.preventDefault();
             showModal("markdownInfoModal");
+        },
+
+        needs_time_increment: function(panel) {
+            const times = panel.get('deltaT') || [];
+            return panel.get('sizeT') > 1 && !times.some(time => time != null && time !== 0);
+        },
+
+        clear_time_increment_error: function(event) {
+            event.target.setCustomValidity('');
+        },
+
+        render_selection: function() {
+            const form = this.$('.time-increment-form')[0];
+            form.reset();
+            form.elements.timeIncrement.setCustomValidity('');
+            this.render();
+        },
+
+        set_time_increment: function(event) {
+            event.preventDefault();
+            const input = event.currentTarget.elements.timeIncrement;
+            const increment = input.valueAsNumber;
+            const panels = this.model.getSelected().filter(this.needs_time_increment);
+            if (!(increment > 0) ||
+                    panels.some(p => !Number.isFinite((p.get('sizeT') - 1) * increment))) {
+                input.setCustomValidity('Enter a positive time increment that fits the selected movies.');
+                input.reportValidity();
+                return;
+            }
+            panels.forEach(p => {
+                p.save('deltaT', Array.from({length: p.get('sizeT')}, (_, t) => t * increment));
+            });
+            event.currentTarget.reset();
         },
 
         handle_label_input: function(event) {
@@ -642,6 +679,9 @@
         render: function() {
 
             var selected = this.model.getSelected();
+            const needsIncrement = selected.some(this.needs_time_increment);
+            this.$('.time-increment-form').toggleClass('d-none', !needsIncrement)
+                .toggleClass('d-flex', needsIncrement);
 
             // html is already in place for 'New Label' form - simply show/hide
             if (selected.length === 0) {
