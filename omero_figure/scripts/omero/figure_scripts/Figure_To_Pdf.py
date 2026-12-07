@@ -1190,15 +1190,17 @@ class FigureExport(object):
 
         return full_name
 
-    def build_figure(self):
+    def build_figure(self, *, upload=True):
         """
         The main building of the figure happens here, independently of format.
         We set up directories as needed, call create_figure() to create
         the PDF or TIFF then iterate through figure pages, adding panels
         for each page.
         Then we add an info page and create a zip of everything if needed.
-        Finally the created file or zip is uploaded to OMERO and attached
-        as a file annotation to all the images in the figure.
+        By default, with an OMERO connection, the created file or zip
+        is uploaded to OMERO and attached as a file annotation.
+        Pass upload=False for a PDF or TIFF export to return the path
+        to the local output file without creating a file annotation.
         """
 
         # test to see if we've got multiple pages
@@ -1212,6 +1214,8 @@ class FigureExport(object):
 
         # Create a zip if we have multiple TIFF pages or we're exporting Images
         export_option = self.script_params['Export_Option']
+        if not upload and export_option == 'OMERO':
+            raise ValueError("Local export requires a PDF or TIFF export option")
         create_zip = False
         if self.export_images:
             create_zip = True
@@ -1238,7 +1242,7 @@ class FigureExport(object):
 
         group_id = None
         # We get our group from the first image
-        if self.conn is not None and len(panels_json) > 0:
+        if upload and self.conn is not None and len(panels_json) > 0:
             try:
                 id1 = int(panels_json[0]['imageId'])
                 group_id = self.conn.getObject(
@@ -1273,6 +1277,13 @@ class FigureExport(object):
 
         # Saves the completed figure file
         self.save_figure()
+
+        if not upload:
+            if self.zip_folder_name is not None:
+                zip_name = self.get_zip_name()
+                compress(zip_name, self.zip_folder_name)
+                return zip_name
+            return self.figure_file_name
 
         if self.conn is None:
             # TODO: Return something else??
