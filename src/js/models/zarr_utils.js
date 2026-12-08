@@ -4,8 +4,18 @@ import { slice } from "zarrita";
 import _ from 'underscore';
 import { getJson, FILE_NOT_FOUND } from "../views/util.js";
 
-const ZARRITA_ARRAY_CACHE = {};
-const ZARR_DATA_CACHE = {};
+const ZARRITA_ARRAY_CACHE = new Map();
+const ZARR_DATA_CACHE = new Map();
+
+function cachedRequest(cache, key, load) {
+  if (!cache.has(key)) {
+    cache.set(key, load().catch((error) => {
+      cache.delete(key);
+      throw error;
+    }));
+  }
+  return cache.get(key);
+}
 
 export async function loadZarrForPanel(zarrUrl) {
 
@@ -340,14 +350,10 @@ export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect,
   }
 
   let storeArrayPath = source + "/" + path;
-  let arr;
-  if (ZARRITA_ARRAY_CACHE[storeArrayPath]) {
-    arr = ZARRITA_ARRAY_CACHE[storeArrayPath];
-  } else {
-    let store = new zarr.FetchStore(source + "/" + path);
-    arr = await zarr.open(store, { kind: "array" });
-    ZARRITA_ARRAY_CACHE[storeArrayPath] = arr;
-  }
+  let arr = await cachedRequest(ZARRITA_ARRAY_CACHE, storeArrayPath, () => {
+    let store = new zarr.FetchStore(storeArrayPath);
+    return zarr.open(store, { kind: "array" });
+  });
 
   let chDim = axes.indexOf("c");
   let shape = zarrays[path].shape;
@@ -422,34 +428,7 @@ export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect,
       return 0;
     });
     let cacheKey = `${source}/${path}/${sliceKey.join(",")}`;
-    // If we have requested slice in cache, return that instead of loading chunks...
-    if (ZARR_DATA_CACHE[cacheKey]) {
-      if (ZARR_DATA_CACHE[cacheKey] !== "pending") {
-        console.log("RETURN cache!", ZARR_DATA_CACHE[cacheKey]);
-        return ZARR_DATA_CACHE[cacheKey];
-      } else {
-        // data is pending...
-        console.log("PENDING cache...", cacheKey);
-        // wait until data is populated, check every 100ms
-        return new Promise((resolve, reject) => {
-          let checkInterval = setInterval(() => {
-            if (ZARR_DATA_CACHE[cacheKey] && ZARR_DATA_CACHE[cacheKey] !== "pending") {
-              console.log("RESOLVE pending cache!", ZARR_DATA_CACHE[cacheKey]);
-              clearInterval(checkInterval);
-              resolve(ZARR_DATA_CACHE[cacheKey]);
-            }
-          }, 100);
-        });
-      }
-    }
-
-    // "pending" flag to avoid duplicate loads
-    ZARR_DATA_CACHE[cacheKey] = "pending";
-    return zarr.get(arr, slices).then((data) => {
-      console.log("populate cache...");
-      ZARR_DATA_CACHE[cacheKey] = data;
-      return data;
-    });
+    return cachedRequest(ZARR_DATA_CACHE, cacheKey, () => zarr.get(arr, slices));
   });
 
   let ndChunks = await Promise.all(promises);
