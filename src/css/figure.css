@@ -633,6 +633,15 @@
     .rotation-slider {
         display: none;
     }
+    .rotation-number {
+        display: none;
+    }
+    .rotation-controls-shown .rotation-number {
+        display: block;
+        margin-top: 155px;
+        width: 4.5rem;
+        pointer-events: all;
+    }
     .rotation-controls-shown .rotation-slider {
         margin-left: 22px;
         margin-top: 150px;
@@ -651,7 +660,7 @@
     }
 
     .rotation-controls-shown .panel-rotation {
-        margin-top: 160px;
+        margin-top: 4px;
         padding: 2px;
         display: block;
         pointer-events: all;

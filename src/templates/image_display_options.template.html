@@ -6,6 +6,9 @@
         </button>
 
         <input type="range" class="rotation-slider" max="360" value="<%= rotation %>"></input>
+        <input type="number" class="form-control form-control-sm rotation-number"
+               min="0" max="360" step="1" value="<%= rotation === '-' ? '' : rotation %>"
+               aria-label="Image rotation in degrees">
         <button type="button" class="btn btn-outline-secondary btn-sm panel-rotation" title="Panel rotation">
             <i class="bi-arrow-90deg-right" style="font-size: 14px"></i>
             <span>90</span>&deg;
