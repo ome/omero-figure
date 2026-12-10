@@ -19,7 +19,7 @@
 import json
 import os
 
-__version__ = "8.0.2.dev0"
+__version__ = "9.0.0.rc0"
 
 
 def read_file(fname, content_type=None):

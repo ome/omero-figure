@@ -75,7 +75,7 @@ except ImportError:
     reportlab_installed = False
     logger.error("Reportlab not installed.")
 
-VERSION = "8.0.2.dev0"
+VERSION = "9.0.0.rc0"
 DEFAULT_OFFSET = 0
 
 ORIGINAL_DIR = "1_originals"
