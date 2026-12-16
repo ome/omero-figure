@@ -342,7 +342,7 @@ def render_scaled_region(request, iid, z, t, conn=None, **kwargs):
         level = None
     else:
         # fix to force correct rendering for vsi files
-        if image._obj.getFormat().getId().getValue() == 78:
+        if image._obj.getFormat().getValue().getValue() == "CellSens":
             try:
                 re_ok = image._prepareRenderingEngine()
             except Exception:

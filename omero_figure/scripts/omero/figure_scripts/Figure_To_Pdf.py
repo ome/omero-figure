@@ -2195,7 +2195,7 @@ class FigureExport(object):
         size_y = image.getSizeY()
 
         # fix to force correct rendering for vsi files
-        if image._obj.getFormat().getId().getValue() == 78:
+        if image._obj.getFormat().getValue().getValue() == "CellSens":
             try:
                 re_ok = image._prepareRenderingEngine()
             except Exception:
