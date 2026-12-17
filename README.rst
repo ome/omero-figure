@@ -257,8 +257,19 @@ Commit changes to `figure` first, then update the submodule commit:
 Release process
 ---------------
 
+We need to work with the latest `master` branch of `omero-figure`:
+
+    $ git checkout master
+    $ git pull origin master
+
 First, we need to release the `https://ome.github.io/figure/ <https://ome.github.io/figure/>`_ app and
-tag the release. Then we can update the submodule in this repository to point to the new release as above.
+tag the release. Then we can update the submodule in this repository to point to the new release:
+
+    $ cd figure
+    $ git checkout v0.1.2
+    $ cd ../
+    $ git add figure
+    $ git commit -m "Update figure to v0.1.2"
 
 This repository uses `bump2version <https://pypi.org/project/bump2version/>`_ to manage version numbers.
 To create a release-candidate (RC) from a development version run::
